@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Семейное древо</title>
+
+<style>
+  :root{
+    /* нежно-серебристая палитра */
+    --pageBg: #eef1f6;
+    --glass: rgba(255,255,255,.62);
+    --stroke: rgba(0,0,0,.09);
+    --text: rgba(20,25,35,.92);
+    --muted: rgba(20,25,35,.62);
+
+    --lineBase: rgba(70,90,110,.22);
+    --lineGlow: rgba(90,140,190,.80);
+  }
+
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    background: var(--pageBg);
+    color: var(--text);
+  }
+
+  header{ padding:18px 14px 12px; text-align:center; }
+  h1{ margin:0; font-weight:900; letter-spacing:-.3px; }
+
+  .wrap{ max-width:1200px; margin:0 auto; padding:10px 14px 50px; }
+
+  .bar{
+    margin:12px auto 14px;
+    max-width:1040px;
+    background: var(--glass);
+    border: 1px solid var(--stroke);
+    border-radius: 20px;
+    padding: 12px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 20px 70px rgba(10,20,40,.10);
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    justify-content:center;
+    align-items:center;
+  }
+  .bar input[type="text"]{
+    flex: 1 1 360px;
+    border: 1px solid rgba(0,0,0,.08);
+    border-radius: 16px;
+    padding: 12px 14px;
+    background: rgba(255,255,255,.70);
+    outline:none;
+    font-size:16px;
+  }
+
+  .tree{
+    position: relative;
+    border-radius: 26px;
+    overflow:hidden;
+    border: 1px solid rgba(0,0,0,.10);
+    box-shadow: 0 26px 90px rgba(10,20,40,.12);
+    background: #fff;
+
+    /* серебристый “светлый воздух” */
+    --bg:
+      radial-gradient(900px 600px at 20% 15%, rgba(245,248,255,.96), rgba(255,255,255,.86) 55%),
+      radial-gradient(900px 600px at 85% 25%, rgba(232,238,248,.86), rgba(255,255,255,.92) 60%),
+      linear-gradient(180deg, rgba(255,255,255,.97), rgba(244,247,252,.97));
+  }
+
+  .tree::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background: var(--bg) center/cover no-repeat;
+    opacity: .98;
+    transform: scale(1.02);
+  }
+  .tree::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:
+      radial-gradient(900px 500px at 20% 15%, rgba(255,255,255,.55), transparent 55%),
+      radial-gradient(900px 500px at 85% 25%, rgba(255,255,255,.40), transparent 55%);
+    pointer-events:none;
+  }
+
+  .stage{ position: relative; aspect-ratio: 1200/650; width: 100%; }
+
+  svg#links{
+    position:absolute; inset:0; width:100%; height:100%;
+    z-index: 1; pointer-events:none;
+  }
+
+  .edge{
+    fill:none;
+    stroke: var(--lineBase);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 8px 12px rgba(0,0,0,.08));
+    opacity: .88;
+  }
+  .edge.active{
+    stroke: var(--lineGlow);
+    opacity: 1;
+    stroke-dasharray: 10 16;
+    animation: flow 1.25s linear infinite;
+    filter: drop-shadow(0 0 14px rgba(90,140,190,.25));
+  }
+  @keyframes flow{ to { stroke-dashoffset: -52; } }
+
+  .nodes{ position:absolute; inset:0; z-index: 2; }
+
+  .node{
+    position:absolute;
+    transform: translate(-50%,-50%);
+    width: 120px;
+    text-align:center;
+    user-select:none;
+    touch-action:none;
+  }
+
+  .pic{
+    width: 78px;
+    height: 78px;
+    margin: 0 auto 6px;
+    border-radius: 999px;
+    overflow:hidden;
+    border: 3px solid rgba(255,255,255,.96);
+    box-shadow: 0 18px 40px rgba(10,20,40,.14);
+    background: rgba(255,255,255,.78);
+    display:grid;
+    place-items:center;
+    cursor: grab;
+  }
+  .node.dragging .pic{ cursor: grabbing; }
+  .pic img{ width:100%; height:100%; object-fit:cover; display:block; }
+
+  .label{
+    font-weight:900;
+    font-size: 13px;
+    color: rgba(20,25,35,.90);
+    background: rgba(255,255,255,.60);
+    border: 1px solid rgba(0,0,0,.07);
+    padding: 6px 10px;
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 24px rgba(10,20,40,.08);
+    display:inline-block;
+    max-width: 100%;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    cursor:pointer;
+  }
+
+  .miniHint{
+    margin-top:6px;
+    font-size: 11px;
+    line-height: 1.25;
+    color: rgba(20,25,35,.60);
+    background: rgba(255,255,255,.44);
+    border: 1px solid rgba(0,0,0,.05);
+    padding: 6px 8px;
+    border-radius: 14px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 24px rgba(10,20,40,.06);
+  }
+
+  .node.selected .pic{ outline: 4px solid rgba(90,140,190,.25); }
+
+  /* ===== MODAL ===== */
+  .modal{
+    position:fixed; inset:0;
+    display:none; place-items:center;
+    background: rgba(0,0,0,.52);
+    z-index: 50;
+    padding: 18px;
+  }
+  .modal.open{ display:grid; }
+  .card{
+    width: min(900px, 100%);
+    background: rgba(255,255,255,.94);
+    border: 1px solid rgba(255,255,255,.35);
+    border-radius: 18px;
+    box-shadow: 0 28px 90px rgba(0,0,0,.32);
+    overflow:hidden;
+  }
+  .cardTop{
+    display:flex; gap:14px;
+    padding: 14px;
+    align-items:center;
+  }
+  .cardTop img{
+    width: 150px; height: 150px;
+    object-fit:cover;
+    border-radius: 16px;
+    border: 2px solid rgba(0,0,0,.08);
+    background:#fff;
+  }
+  .cardTitle{ font-weight:950; font-size: 18px; margin:0; }
+  .cardMeta{ margin:4px 0 0; color: var(--muted); }
+  .cardBody{
+    padding: 0 14px 14px;
+    color: rgba(20,25,35,.78);
+    line-height:1.45;
+    white-space:pre-wrap;
+  }
+  .cardActions{
+    display:flex; gap:10px; flex-wrap:wrap;
+    padding: 0 14px 14px;
+  }
+  .btn{
+    border: 1px solid rgba(0,0,0,.10);
+    background: rgba(255,255,255,.70);
+    border-radius: 16px;
+    padding: 12px 14px;
+    font-weight:900;
+    cursor:pointer;
+  }
+
+  /* ===== Контекстное меню ===== */
+  .ctx{
+    position:fixed;
+    z-index: 60;
+    display:none;
+    min-width: 240px;
+    background: rgba(255,255,255,.93);
+    border: 1px solid rgba(0,0,0,.10);
+    border-radius: 14px;
+    box-shadow: 0 18px 70px rgba(0,0,0,.23);
+    overflow:hidden;
+    backdrop-filter: blur(10px);
+  }
+  .ctx.open{ display:block; }
+  .ctxHeader{
+    padding: 10px 12px;
+    font-weight: 950;
+    border-bottom: 1px solid rgba(0,0,0,.07);
+  }
+  .ctxBtn{
+    width:100%;
+    text-align:left;
+    padding: 10px 12px;
+    border: 0;
+    background: transparent;
+    cursor:pointer;
+    font-weight: 800;
+  }
+  .ctxBtn:hover{ background: rgba(0,0,0,.05); }
+  .ctxSmall{ font-weight:700; color: rgba(20,25,35,.62); font-size: 12px; padding: 0 12px 10px; }
+
+  /* кружок выбора фона страницы оставляем (серебристая тема) */
+  .bgDot{
+    position:absolute;
+    left: 14px;
+    bottom: 14px;
+    z-index: 5;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    background: var(--pageBg);
+    border: 2px solid rgba(255,255,255,.9);
+    box-shadow: 0 16px 40px rgba(0,0,0,.18);
+    cursor:pointer;
+  }
+  .bgDot::after{
+    content:"";
+    position:absolute;
+    left: 6px; top: 6px;
+    width: 10px; height: 10px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.92);
+    box-shadow: 0 0 0 2px rgba(0,0,0,.06);
+  }
+</style>
+</head>
+
+<body>
+<header>
+  <h1>Семейное древо</h1>
+</header>
+
+<div class="wrap">
+  <div class="bar">
+    <input id="search" type="text" placeholder="Поиск по имени…" />
+  </div>
+
+  <div class="tree" id="tree">
+    <div class="stage" id="stage">
+      <div class="bgDot" id="bgDot" title="Изменить общий фон"></div>
+      <svg id="links" viewBox="0 0 1200 650" preserveAspectRatio="none"></svg>
+      <div class="nodes" id="nodes"></div>
+    </div>
+  </div>
+</div>
+
+<input id="bgColor" type="color" style="display:none"/>
+
+<!-- MODAL -->
+<div class="modal" id="modal">
+  <div class="card">
+    <div class="cardTop">
+      <img id="mImg" alt="">
+      <div>
+        <p class="cardTitle" id="mTitle"></p>
+        <p class="cardMeta" id="mMeta"></p>
+      </div>
+    </div>
+    <div class="cardBody" id="mBody"></div>
+    <div class="cardActions">
+      <label class="btn" for="photoPick">Поменять фото</label>
+      <input id="photoPick" type="file" accept="image/*" style="display:none"/>
+      <button class="btn" id="photoReset" type="button">Сброс фото</button>
+      <button class="btn" id="mClose" type="button">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div class="ctx" id="ctx">
+  <div class="ctxHeader" id="ctxTitle">Меню</div>
+  <button class="ctxBtn" id="ctxOpen">Открыть карточку</button>
+  <button class="ctxBtn" id="ctxEdit">Редактировать (имя/годы/описание)</button>
+  <button class="ctxBtn" id="ctxPhoto">Загрузить фото</button>
+  <button class="ctxBtn" id="ctxPhotoReset">Сбросить фото</button>
+  <button class="ctxBtn" id="ctxResetPos">Сбросить позицию</button>
+  <div class="ctxSmall">Подсказка: можно просто перетащить портрет мышкой.</div>
+</div>
+
+<input id="ctxPhotoPick" type="file" accept="image/*" style="display:none"/>
+
+<script>
+/* ===== УТИЛИТЫ ===== */
+function initials(name){
+  const parts = (name||"").trim().split(/\s+/).filter(Boolean);
+  if(!parts.length) return "?";
+  return parts.length===1 ? parts[0][0].toUpperCase() : (parts[0][0]+parts[1][0]).toUpperCase();
+}
+function makeAvatar(name, bg1, bg2, fg){
+  const init = initials(name);
+  const svg = `
+  <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="${bg1}"/>
+        <stop offset="1" stop-color="${bg2}"/>
+      </linearGradient>
+      <filter id="s" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="rgba(0,0,0,.20)"/>
+      </filter>
+    </defs>
+    <rect width="256" height="256" rx="44" fill="url(#g)"/>
+    <circle cx="128" cy="102" r="52" fill="${fg}" opacity="0.88" filter="url(#s)"/>
+    <rect x="56" y="148" width="144" height="96" rx="48" fill="${fg}" opacity="0.88" filter="url(#s)"/>
+    <text x="128" y="114" font-family="system-ui,Segoe UI,Arial" font-size="46" font-weight="900" text-anchor="middle" fill="rgba(255,255,255,.92)">${init}</text>
+  </svg>`;
+  return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+}
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+/* ===== ДАННЫЕ (фото-заглушки) ===== */
+const PEOPLE = [
+  { id:"ivan",  name:"Иван",  years:"1918–1990", group:"old",   story:"Работал мастером, держал хозяйство. Любил собирать семью за одним столом.", x: 330, y: 160, parents:[], photo:"https://i.pravatar.cc/300?img=12" },
+  { id:"anna",  name:"Анна",  years:"1922–1997", group:"old",   story:"Вела дом, любила готовить и устраивать праздники для родных.", x: 520, y: 135, parents:[], photo:"https://i.pravatar.cc/300?img=47" },
+  { id:"petr",  name:"Пётр",  years:"1916–1988", group:"old",   story:"Трудился на производстве, был надёжным человеком дела.", x: 720, y: 155, parents:[], photo:"https://i.pravatar.cc/300?img=68" },
+  { id:"nina",  name:"Нина",  years:"1920–2002", group:"old",   story:"Хранила семейные истории, поддерживала всех советом.", x: 910, y: 185, parents:[], photo:"https://i.pravatar.cc/300?img=49" },
+
+  { id:"sergey", name:"Сергей", years:"1946–2014", group:"adult", story:"Любил мастерить, ремонтировать и помогать близким.", x: 430, y: 305, parents:["ivan","anna"], photo:"https://i.pravatar.cc/300?img=33" },
+  { id:"galina", name:"Галина", years:"1948–",     group:"adult", story:"Создавала уют дома, заботилась о семье и традициях.", x: 790, y: 320, parents:["petr","nina"], photo:"https://i.pravatar.cc/300?img=45" },
+
+  { id:"vitaly", name:"Виталий", years:"1978–", group:"adult", story:"Про надёжность и поддержку. Всегда рядом, когда нужно.", x: 520, y: 430, parents:["sergey","galina"], photo:"https://i.pravatar.cc/300?img=56" },
+  { id:"oksana", name:"Оксана",  years:"1980–", group:"adult", story:"Любит порядок и красоту, вдохновляет заботой.", x: 700, y: 440, parents:[], photo:"https://i.pravatar.cc/300?img=32" },
+
+  { id:"vlad",   name:"Влад",   years:"1998–", group:"young", story:"Учится, пробует новое, интересуется технологиями.", x: 560, y: 560, parents:["vitaly","oksana"], photo:"https://i.pravatar.cc/300?img=14" },
+  { id:"nikita", name:"Никита", years:"2000–", group:"young", story:"Спокойная сила и юмор. Любит спорт и прогулки.", x: 730, y: 560, parents:["vitaly","oksana"], photo:"https://i.pravatar.cc/300?img=24" },
+];
+
+const PALETTE = {
+  old:   {bg1:"#e7edf6", bg2:"#f7f9fd", fg:"#50657b"},
+  adult: {bg1:"#e5eef6", bg2:"#f6fbff", fg:"#3e607b"},
+  young: {bg1:"#e9eef7", bg2:"#fbfcff", fg:"#506a8a"},
+};
+
+const byId = Object.fromEntries(PEOPLE.map(p => [p.id, p]));
+for (const p of PEOPLE) p.children = [];
+for (const p of PEOPLE) (p.parents||[]).forEach(pid => byId[pid]?.children.push(p.id));
+for(const p of PEOPLE) p._default = {x:p.x, y:p.y, name:p.name, years:p.years, story:p.story, photo:p.photo};
+
+/* ===== STORAGE ===== */
+const LS_POS = "familyTreePositionsV1";
+const LS_PAGE_BG = "familyTreePageBg";
+const LS_PHOTO_PREFIX = "familyTreePhoto:";
+
+/* ===== DOM ===== */
+const nodesEl = document.getElementById("nodes");
+const linksSvg = document.getElementById("links");
+const searchEl = document.getElementById("search");
+const stageEl = document.getElementById("stage");
+
+const modal = document.getElementById("modal");
+const mImg = document.getElementById("mImg");
+const mTitle = document.getElementById("mTitle");
+const mMeta = document.getElementById("mMeta");
+const mBody = document.getElementById("mBody");
+const mClose = document.getElementById("mClose");
+const photoPick = document.getElementById("photoPick");
+const photoReset = document.getElementById("photoReset");
+
+const ctx = document.getElementById("ctx");
+const ctxTitle = document.getElementById("ctxTitle");
+const ctxOpen = document.getElementById("ctxOpen");
+const ctxEdit = document.getElementById("ctxEdit");
+const ctxPhoto = document.getElementById("ctxPhoto");
+const ctxPhotoReset = document.getElementById("ctxPhotoReset");
+const ctxResetPos = document.getElementById("ctxResetPos");
+const ctxPhotoPick = document.getElementById("ctxPhotoPick");
+
+const bgDot = document.getElementById("bgDot");
+const bgColor = document.getElementById("bgColor");
+
+let selectedId = null;
+let modalPersonId = null;
+let ctxPersonId = null;
+let currentList = PEOPLE.slice();
+
+/* ===== Page background color (по умолчанию серебро) ===== */
+function applyPageBg(color){
+  document.body.style.background = color;
+  document.documentElement.style.setProperty("--pageBg", color);
+  bgDot.style.background = color;
+}
+const savedPageBg = localStorage.getItem(LS_PAGE_BG);
+applyPageBg(savedPageBg || getComputedStyle(document.documentElement).getPropertyValue("--pageBg").trim() || "#eef1f6");
+
+bgDot.addEventListener("click", () => {
+  bgColor.value = rgbToHex(getComputedStyle(document.body).backgroundColor) || "#eef1f6";
+  bgColor.click();
+});
+bgColor.addEventListener("input", () => {
+  const c = bgColor.value;
+  applyPageBg(c);
+  localStorage.setItem(LS_PAGE_BG, c);
+});
+function rgbToHex(rgb){
+  const m = rgb.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+  if(!m) return null;
+  const r = (+m[1]).toString(16).padStart(2,"0");
+  const g = (+m[2]).toString(16).padStart(2,"0");
+  const b = (+m[3]).toString(16).padStart(2,"0");
+  return `#${r}${g}${b}`;
+}
+
+/* ===== Positions ===== */
+function loadPositions(){
+  try{
+    const raw = localStorage.getItem(LS_POS);
+    if(!raw) return;
+    const data = JSON.parse(raw);
+    for(const p of PEOPLE){
+      if(data[p.id] && typeof data[p.id].x === "number" && typeof data[p.id].y === "number"){
+        p.x = data[p.id].x;
+        p.y = data[p.id].y;
+      }
+    }
+  }catch(e){}
+}
+function savePositions(){
+  const data = {};
+  for(const p of PEOPLE) data[p.id] = {x:p.x, y:p.y};
+  localStorage.setItem(LS_POS, JSON.stringify(data));
+}
+loadPositions();
+
+/* ===== Photos ===== */
+function getPhotoFor(p){
+  const saved = localStorage.getItem(LS_PHOTO_PREFIX + p.id);
+  if(saved) return saved;
+  if(p.photo) return p.photo;
+  const pal = PALETTE[p.group] || PALETTE.adult;
+  return makeAvatar(p.name, pal.bg1, pal.bg2, pal.fg);
+}
+function setPhotoFor(id, dataUrl){ localStorage.setItem(LS_PHOTO_PREFIX + id, dataUrl); }
+function resetPhotoFor(id){ localStorage.removeItem(LS_PHOTO_PREFIX + id); }
+
+/* ===== Render ===== */
+function setNodePos(el, x, y){
+  el.style.left = `${(x/1200)*100}%`;
+  el.style.top  = `${(y/650)*100}%`;
+}
+
+function nodeTemplate(p){
+  const el = document.createElement("div");
+  el.className = "node";
+  el.dataset.id = p.id;
+  setNodePos(el, p.x, p.y);
+
+  const pic = document.createElement("div");
+  pic.className = "pic";
+
+  const img = document.createElement("img");
+  img.alt = p.name;
+  img.src = getPhotoFor(p);
+  img.addEventListener("error", () => {
+    const pal = PALETTE[p.group] || PALETTE.adult;
+    img.src = makeAvatar(p.name, pal.bg1, pal.bg2, pal.fg);
+  });
+  pic.appendChild(img);
+  el.appendChild(pic);
+
+  const label = document.createElement("div");
+  label.className = "label";
+  label.textContent = `${p.name} • ${p.years}`;
+  label.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    openInfo(p.id);
+  });
+  el.appendChild(label);
+
+  const hint = document.createElement("div");
+  hint.className = "miniHint";
+  hint.textContent = "ПКМ: меню • Тяни портрет";
+  el.appendChild(hint);
+
+  el.addEventListener("click", () => select(p.id));
+  el.addEventListener("contextmenu", (ev) => { ev.preventDefault(); openCtx(p.id, ev.clientX, ev.clientY); });
+  enableDrag(el, pic, p.id);
+
+  return el;
+}
+
+function renderNodes(list){
+  nodesEl.innerHTML = "";
+  list.forEach(p => nodesEl.appendChild(nodeTemplate(p)));
+}
+
+function curvePath(a,b){
+  const dx = Math.abs(b.x - a.x);
+  const bend = Math.max(60, dx*0.22);
+  const c1 = { x: a.x, y: a.y + bend };
+  const c2 = { x: b.x, y: b.y - bend };
+  return `M ${a.x} ${a.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${b.x} ${b.y}`;
+}
+
+function buildEdges(list){
+  linksSvg.innerHTML = "";
+  const set = new Set(list.map(p => p.id));
+  for (const child of list){
+    for (const pid of (child.parents||[])){
+      const parent = byId[pid];
+      if(!parent) continue;
+      if(!set.has(parent.id) || !set.has(child.id)) continue;
+      const path = document.createElementNS("http://www.w3.org/2000/svg","path");
+      path.classList.add("edge");
+      path.dataset.from = pid;
+      path.dataset.to = child.id;
+      path.setAttribute("d", curvePath(parent, child));
+      linksSvg.appendChild(path);
+    }
+  }
+}
+
+/* ===== Highlight ===== */
+function getAncestors(id, acc = new Set()){
+  const p = byId[id];
+  if(!p) return acc;
+  for(const pid of (p.parents||[])){
+    if(!acc.has(pid)){ acc.add(pid); getAncestors(pid, acc); }
+  }
+  return acc;
+}
+function getDescendants(id, acc = new Set()){
+  const p = byId[id];
+  if(!p) return acc;
+  for(const cid of (p.children||[])){
+    if(!acc.has(cid)){ acc.add(cid); getDescendants(cid, acc); }
+  }
+  return acc;
+}
+function clearSelection(){
+  selectedId = null;
+  document.querySelectorAll(".node.selected").forEach(n => n.classList.remove("selected"));
+  document.querySelectorAll(".edge.active").forEach(e => e.classList.remove("active"));
+}
+function select(id){
+  if(selectedId === id){ clearSelection(); return; }
+  selectedId = id;
+  document.querySelectorAll(".node.selected").forEach(n => n.classList.remove("selected"));
+  document.querySelector(`.node[data-id="${id}"]`)?.classList.add("selected");
+
+  const focus = new Set([id, ...getAncestors(id), ...getDescendants(id)]);
+  document.querySelectorAll(".edge").forEach(edge => {
+    const from = edge.dataset.from;
+    const to = edge.dataset.to;
+    if(focus.has(from) && focus.has(to)) edge.classList.add("active");
+    else edge.classList.remove("active");
+  });
+}
+
+/* ===== Search ===== */
+function applySearch(){
+  const q = (searchEl.value||"").toLowerCase().trim();
+  currentList = !q ? PEOPLE.slice() : PEOPLE.filter(p => p.name.toLowerCase().includes(q));
+  renderNodes(currentList);
+  buildEdges(currentList);
+  clearSelection();
+}
+searchEl.addEventListener("input", applySearch);
+
+/* ===== Modal ===== */
+function openInfo(id){
+  const p = byId[id];
+  if(!p) return;
+  modalPersonId = id;
+  mImg.src = getPhotoFor(p);
+  mTitle.textContent = p.name || "";
+  mMeta.textContent = p.years || "";
+  mBody.textContent = p.story || "Нет описания.";
+  modal.classList.add("open");
+}
+function closeInfo(){ modal.classList.remove("open"); modalPersonId = null; photoPick.value=""; }
+mClose.addEventListener("click", closeInfo);
+modal.addEventListener("click", (e) => { if(e.target === modal) closeInfo(); });
+
+photoPick.addEventListener("change", () => {
+  const f = photoPick.files?.[0];
+  if(!f || !modalPersonId) return;
+  const r = new FileReader();
+  r.onload = () => {
+    setPhotoFor(modalPersonId, String(r.result||""));
+    applySearch();
+    openInfo(modalPersonId);
+  };
+  r.readAsDataURL(f);
+});
+photoReset.addEventListener("click", () => {
+  if(!modalPersonId) return;
+  resetPhotoFor(modalPersonId);
+  applySearch();
+  openInfo(modalPersonId);
+});
+
+/* ===== Context menu ===== */
+function closeCtx(){ ctx.classList.remove("open"); ctxPersonId = null; }
+function openCtx(id, x, y){
+  ctxPersonId = id;
+  const p = byId[id];
+  ctxTitle.textContent = p ? `${p.name} • ${p.years}` : "Меню";
+  ctx.classList.add("open");
+
+  const pad = 10;
+  const w = 260;
+  const h = 280;
+  let left = x, top = y;
+  if(left + w > window.innerWidth - pad) left = window.innerWidth - w - pad;
+  if(top + h > window.innerHeight - pad) top = window.innerHeight - h - pad;
+  ctx.style.left = left + "px";
+  ctx.style.top = top + "px";
+}
+document.addEventListener("click", (e) => { if(ctx.classList.contains("open") && !ctx.contains(e.target)) closeCtx(); });
+document.addEventListener("keydown", (e)=>{ if(e.key === "Escape"){ closeCtx(); closeInfo(); } });
+
+ctxOpen.addEventListener("click", () => { if(ctxPersonId) openInfo(ctxPersonId); closeCtx(); });
+
+ctxEdit.addEventListener("click", () => {
+  const id = ctxPersonId;
+  if(!id) return;
+  const p = byId[id];
+  const name = prompt("Имя:", p.name) ?? p.name;
+  const years = prompt("Годы (например 1978–):", p.years) ?? p.years;
+  const story = prompt("Чем занимался / описание:", p.story) ?? p.story;
+  p.name = (name||p.name).trim();
+  p.years = (years||p.years).trim();
+  p.story = (story||p.story).trim();
+  applySearch();
+  closeCtx();
+});
+
+ctxPhoto.addEventListener("click", () => { if(ctxPersonId){ ctxPhotoPick.click(); } closeCtx(); });
+ctxPhotoPick.addEventListener("change", () => {
+  const f = ctxPhotoPick.files?.[0];
+  const id = ctxPersonId;
+  if(!f || !id) return;
+  const r = new FileReader();
+  r.onload = () => { setPhotoFor(id, String(r.result||"")); applySearch(); };
+  r.readAsDataURL(f);
+  ctxPhotoPick.value = "";
+});
+
+ctxPhotoReset.addEventListener("click", () => { if(ctxPersonId){ resetPhotoFor(ctxPersonId); applySearch(); } closeCtx(); });
+
+ctxResetPos.addEventListener("click", () => {
+  if(!ctxPersonId) return;
+  const p = byId[ctxPersonId];
+  if(!p) return;
+  p.x = p._default.x; p.y = p._default.y;
+  savePositions();
+  applySearch();
+  closeCtx();
+});
+
+/* ===== Drag ===== */
+function enableDrag(nodeEl, handleEl, id){
+  let dragging = false;
+  let start = {x:0, y:0};
+  let startXY = {x:0, y:0};
+  let raf = 0;
+
+  function stagePointToModel(clientX, clientY){
+    const rect = stageEl.getBoundingClientRect();
+    const px = (clientX - rect.left) / rect.width;
+    const py = (clientY - rect.top) / rect.height;
+    return { x: px * 1200, y: py * 650 };
+  }
+
+  const onMove = (ev) => {
+    if(!dragging) return;
+    const pt = stagePointToModel(ev.clientX, ev.clientY);
+    const dx = pt.x - start.x;
+    const dy = pt.y - start.y;
+    const p = byId[id];
+    if(!p) return;
+
+    p.x = clamp(startXY.x + dx, 0, 1200);
+    p.y = clamp(startXY.y + dy, 0, 650);
+
+    if(raf) cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      setNodePos(nodeEl, p.x, p.y);
+      buildEdges(currentList);
+    });
+  };
+
+  const onUp = () => {
+    if(!dragging) return;
+    dragging = false;
+    nodeEl.classList.remove("dragging");
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerup", onUp);
+    savePositions();
+  };
+
+  handleEl.addEventListener("pointerdown", (ev) => {
+    if(ev.button !== 0) return;
+    closeCtx();
+    dragging = true;
+    nodeEl.classList.add("dragging");
+    handleEl.setPointerCapture?.(ev.pointerId);
+
+    const p = byId[id];
+    startXY = {x: p.x, y: p.y};
+    const pt = stagePointToModel(ev.clientX, ev.clientY);
+    start = {x: pt.x, y: pt.y};
+
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+  });
+}
+
+/* ===== Start ===== */
+applySearch();
+</script>
+</body>
+</html>
