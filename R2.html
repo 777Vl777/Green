@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Галерея Ростова-на-Дону</title>
+  <style>
+    :root {
+      --bg1: #fff3d6;
+      --bg2: #ffe8b3;
+      --card: rgba(255,255,255,0.95);
+      --text: #1f1f1f;
+      --accent: #ff9f1c;
+      --shadow: rgba(0,0,0,0.14);
+      --font: Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      color: var(--text);
+      background: linear-gradient(180deg, var(--bg1), var(--bg2));
+      min-height: 100vh;
+      transition: background 380ms ease, font-family 200ms ease;
+    }
+
+    .wrap { max-width: 980px; margin: 0 auto; padding: 18px 14px 28px; }
+
+    .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .top h1 { font-size: 18px; margin: 0; font-weight: 800; letter-spacing: 0.2px; }
+
+    .card { background: var(--card); border-radius: 16px; padding: 14px; box-shadow: 0 10px 24px var(--shadow); backdrop-filter: blur(6px); }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .toolbar .left, .toolbar .right { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    .badge { font-size: 12px; padding: 7px 10px; border-radius: 999px; background: rgba(0,0,0,0.06); }
+
+    button {
+      width: auto;
+      padding: 9px 12px;
+      font-size: 14px;
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      user-select: none;
+      transition: transform 120ms ease, opacity 120ms ease;
+      white-space: nowrap;
+    }
+    button:active { transform: scale(0.98); }
+    button:hover { opacity: 0.92; }
+
+    .control {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      background: rgba(0,0,0,0.06);
+      padding: 6px 10px;
+      border-radius: 999px;
+    }
+    .control select, .control input[type="color"] { border: none; background: transparent; cursor: pointer; }
+
+    input[type="search"]{
+      border: 1px solid rgba(0,0,0,0.18);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 13px;
+      min-width: 220px;
+      outline: none;
+      background: rgba(255,255,255,0.85);
+    }
+
+    .gallery { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 12px; }
+
+    .navBtnSide{
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      display:grid;
+      place-items:center;
+      font-size: 20px;
+      padding: 0;
+    }
+
+    .imgbox {
+      position: relative;
+      width: 100%;
+      height: min(460px, 62vw);
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(0,0,0,0.08);
+    }
+    .imgbox img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      opacity: 0;
+      transform: scale(1.01);
+      transition: opacity 220ms ease;
+      user-select: none;
+      -webkit-user-drag: none;
+      cursor: zoom-in;
+    }
+    .imgbox img.ready { opacity: 1; }
+
+    .overlay {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      background: rgba(0,0,0,0.45);
+      color: #fff;
+      border-radius: 12px;
+      padding: 10px 12px;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+    }
+    .overlay .title { font-size: 14px; font-weight: 800; }
+    .overlay .meta { font-size: 12px; opacity: 0.92; margin-top: 4px; line-height: 1.3; }
+
+    .loader { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity 150ms ease; }
+    .loader.show { opacity: 1; }
+    .spinner { width: 44px; height: 44px; border-radius: 999px; border: 4px solid rgba(0,0,0,0.16); border-top-color: rgba(0,0,0,0.55); animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .err { position: absolute; inset: 0; display: none; place-items: center; padding: 16px; text-align: center; background: rgba(255,255,255,0.92); color: #111; }
+    .err.show { display: grid; }
+
+    .dots { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 10px; }
+    .dot { width: 9px; height: 9px; border-radius: 999px; background: rgba(0,0,0,0.18); cursor: pointer; transition: transform 140ms ease, opacity 140ms ease, background 140ms ease; opacity: 0.7; }
+    .dot.active { background: var(--accent); opacity: 1; transform: scale(1.25); }
+
+    .thumbsWrap{
+      margin-top: 10px;
+      padding: 8px 8px 2px;
+      border-radius: 14px;
+      background: rgba(0,0,0,0.04);
+    }
+    .thumbs{
+      display:flex;
+      gap:8px;
+      overflow-x:auto;
+      padding: 2px 2px 8px;
+      scroll-behavior:smooth;
+    }
+    .thumb{
+      width: 92px;
+      height: 62px;
+      border-radius: 12px;
+      overflow:hidden;
+      flex: 0 0 auto;
+      border: 2px solid transparent;
+      opacity: .72;
+      cursor:pointer;
+      background: rgba(0,0,0,0.08);
+    }
+    .thumb.active{ border-color: var(--accent); opacity: 1; }
+    .thumb img{ width:100%; height:100%; object-fit:cover; display:block; }
+
+    .details{
+      margin-top: 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.75);
+      padding: 12px 12px 10px;
+      border: 1px solid rgba(0,0,0,0.06);
+    }
+    .details h2{
+      margin: 0 0 6px;
+      font-size: 15px;
+      letter-spacing: 0.1px;
+    }
+    .details p{
+      margin: 6px 0;
+      font-size: 13px;
+      line-height: 1.45;
+      opacity: 0.95;
+    }
+    .details .grid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .details .box{
+      background: rgba(0,0,0,0.04);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 12.5px;
+      line-height: 1.35;
+    }
+    .details .box b{ display:block; margin-bottom: 4px; }
+
+    .modal{
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.78);
+      display: none;
+      place-items: center;
+      z-index: 9999;
+      padding: 18px;
+    }
+    .modal.show{ display: grid; }
+    .modal figure{
+      margin: 0;
+      max-width: min(1100px, 96vw);
+      width: 100%;
+    }
+    .modal img{
+      width: 100%;
+      max-height: 82vh;
+      object-fit: contain;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.04);
+      cursor: zoom-out;
+    }
+    .modal .cap{
+      margin-top: 10px;
+      color: rgba(255,255,255,0.95);
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.35;
+      opacity: 0.95;
+    }
+
+    @media (max-width: 740px) {
+      .gallery { grid-template-columns: 48px 1fr 48px; }
+      .navBtnSide{ width: 48px; height: 48px; border-radius: 12px; }
+      .imgbox { height: min(370px, 72vw); }
+      input[type="search"]{ min-width: 180px; }
+      .details .grid{ grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce){
+      *{ transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Солнечный Ростов-на-Дону — фотогалерея</h1>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <div class="left">
+          <span class="badge" id="counter">1 / 12</span>
+          <button id="randomBtn" type="button" title="Случайное фото">🎲 Случайно</button>
+          <button id="autoplayBtn" type="button" title="Авто-листание">▶ Авто</button>
+        </div>
+
+        <div class="right">
+          <input id="search" type="search" placeholder="Поиск по названию…">
+          <span class="control">Шрифт
+            <select id="fontSelect">
+              <option value="Arial, sans-serif">Arial</option>
+              <option value="'Segoe UI', sans-serif">Segoe UI</option>
+              <option value="'Times New Roman', serif">Times New Roman</option>
+              <option value="'Courier New', monospace">Courier New</option>
+            </select>
+          </span>
+          <span class="control">Фон
+            <input type="color" id="bgPicker" value="#fff3d6" />
+          </span>
+          <button id="autoBgBtn" type="button" title="Автофон по фото">☀️ Автофон</button>
+        </div>
+      </div>
+
+      <div class="gallery">
+        <button class="navBtnSide" id="prevBtn" type="button" aria-label="Предыдущее">⬅</button>
+
+        <div class="imgbox" id="imgbox">
+          <img id="galleryImage" alt="Фото" referrerpolicy="no-referrer" decoding="async" />
+          <div class="overlay" aria-live="polite">
+            <div class="title" id="ovTitle"></div>
+            <div class="meta" id="ovMeta"></div>
+          </div>
+
+          <div id="loader" class="loader"><div class="spinner"></div></div>
+
+          <div id="err" class="err">
+            <div>
+              <div style="font-size:16px; font-weight:800; margin-bottom:6px;">Не удалось загрузить фото</div>
+              <div style="font-size:13px; opacity:.9;">Попробуй другое (⬅ ➡) — остальные должны работать.</div>
+            </div>
+          </div>
+        </div>
+
+        <button class="navBtnSide" id="nextBtn" type="button" aria-label="Следующее">➡</button>
+      </div>
+
+      <div class="dots" id="dots"></div>
+
+      <div class="thumbsWrap">
+        <div class="thumbs" id="thumbs"></div>
+      </div>
+
+      <div class="details" id="details">
+        <h2 id="dTitle">—</h2>
+        <p id="dAbout">—</p>
+        <div class="grid">
+          <div class="box"><b>Где это</b><span id="dWhere">—</span></div>
+          <div class="box"><b>Совет для фото</b><span id="dTips">—</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal" aria-hidden="true">
+    <figure>
+      <img id="modalImg" alt="Увеличенное фото" />
+      <div class="cap" id="modalCap"></div>
+    </figure>
+  </div>
+
+  <script>
+    const commons = (fileName) =>
+      `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(fileName)}`;
+
+    // Более солнечные/яркие кадры + фонтаны/панорамы
+    const ALL = [
+      {
+        file: "Rostov-on-Don, Don Embankment, Russia.jpg",
+        text: "Набережная Дона (солнечный день)",
+        note: "Прогулки у воды, простор и свет.",
+        about: "Одна из самых любимых прогулочных зон: длинная линия вдоль реки, вид на Дон и приятная атмосфера в тёплое время.",
+        where: "Ростов-на-Дону, набережная реки Дон.",
+        tips: "Лучший свет — утром или на закате: отражения на воде делают кадр «дороже».",
+        bg1: "#ffe6b8", bg2: "#fff3d6"
+      },
+      {
+        file: "Rostov-na-Donu naberezhnaya panorama 1.jpg",
+        text: "Набережная — панорама",
+        note: "Широкий «открыточный» вид.",
+        about: "Панорамы дают ощущение масштаба: река, прогулочная зона и городской силуэт в одном кадре.",
+        where: "Виды с набережной Дона.",
+        tips: "Держи горизонт ровно и снимай чуть выше — будет больше «неба и воздуха».",
+        bg1: "#dff2ff", bg2: "#f3fbff"
+      },
+      {
+        file: "Rostov on Don panorama.jpg",
+        text: "Панорама города",
+        note: "Короткий «кинематографичный» формат.",
+        about: "Панорамный кадр — быстрый способ показать город целиком: линии зданий, небо и горизонт.",
+        where: "Панорамы Ростова-на-Дону.",
+        tips: "Снимай в ясный день: контраст становится ярче.",
+        bg1: "#ffe8c7", bg2: "#fff6e6"
+      },
+      {
+        file: "Fountain on quay street in Rostov-on-don.jpg",
+        text: "Фонтан на набережной",
+        note: "Летом это особенно красиво и «живое».",
+        about: "Фонтаны добавляют динамику: брызги, свет и движение. Отлично смотрится в солнечную погоду.",
+        where: "Набережная Дона (фонтан).",
+        tips: "Снимай под углом, чтобы поймать струи на фоне неба.",
+        bg1: "#d9f0ff", bg2: "#f3faff"
+      },
+      {
+        file: "2021. Ростов-на-Дону IMG 20210717 155250.jpg",
+        text: "Летний кадр на набережной (2021)",
+        note: "Очень «тёплая» атмосфера летнего Ростова.",
+        about: "Летние городские фото дают то самое ощущение солнца: яркие оттенки, зелень и чистое небо.",
+        where: "Ростов-на-Дону, набережная Дона.",
+        tips: "Лови кадр до полудня или ближе к вечеру — цвета мягче.",
+        bg1: "#fff0bf", bg2: "#fff8dd"
+      },
+      {
+        file: "RND-Naberezhnaya.jpg",
+        text: "Набережная (ещё один вид)",
+        note: "Удобно для прогулок и фото с друзьями.",
+        about: "Эти места часто выбирают для неспешных прогулок: много пространства, вид на Дон и приятный свет.",
+        where: "Ростов-на-Дону, прогулочная набережная.",
+        tips: "Снимай с людьми в кадре — сразу появляется масштаб.",
+        bg1: "#ffe3b0", bg2: "#fff2d1"
+      },
+      {
+        file: "Rostov-on-Don, Voroshilovsky Bridge, Reconstruction, Russia.jpg",
+        text: "Ворошиловский мост",
+        note: "Линии, перспектива и энергия города.",
+        about: "Мост — классический сюжет: ведущие линии и ощущение движения. Солнечный день делает кадр контрастнее.",
+        where: "Через Дон, соединяет центр и левый берег.",
+        tips: "Ищи точку, где пролёты «уходят в перспективу».",
+        bg1: "#d7e7ff", bg2: "#f1f7ff"
+      },
+      {
+        file: "Rostov Arena, Stadium, Rostov-on-Don, Russia.jpg",
+        text: "Ростов Арена",
+        note: "Современная архитектура на солнце смотрится особенно ярко.",
+        about: "Один из самых узнаваемых новых объектов. Днём выглядит «воздушно» и хорошо читается форма.",
+        where: "Левый берег Дона, район стадиона.",
+        tips: "Снимай чуть издалека, чтобы в кадр вошла форма стадиона целиком.",
+        bg1: "#d9f0ff", bg2: "#f3faff"
+      },
+      {
+        file: "Rostov-on-Don Cathedral, Blue sky, Rostov-on-Don, Russia.jpg",
+        text: "Кафедральный собор (голубое небо)",
+        note: "Классический «солнечный» кадр: белые стены и синее небо.",
+        about: "Собор красиво выглядит при ясной погоде: золото и белый цвет особенно «играют» на солнце.",
+        where: "Центр Ростова-на-Дону, район собора.",
+        tips: "Снимай фронтально или слегка сбоку — купола будут объёмнее.",
+        bg1: "#d9ecff", bg2: "#f4f9ff"
+      },
+      {
+        file: "Rostov-on-Don, Rostov State University of Economics, Russia.jpg",
+        text: "Архитектура на Большой Садовой",
+        note: "Центральная улица и красивые фасады.",
+        about: "Большая Садовая — одна из самых «прогулочных» улиц: архитектура, кафе и городской ритм.",
+        where: "Центр города, Большая Садовая (район РГЭУ).",
+        tips: "Снимай фасады под углом — так здание смотрится глубже.",
+        bg1: "#ffe8c7", bg2: "#fff6e6"
+      },
+      {
+        file: "Rostov-on-Don, Theatre Square, Russia.jpg",
+        text: "Театральная площадь",
+        note: "Открытое пространство — идеально для ярких фото.",
+        about: "Одна из центральных точек города: простор, масштаб и хорошее ощущение «города».",
+        where: "Ростов-на-Дону, Театральная площадь.",
+        tips: "Лучше всего снимать в ясную погоду — площадь выглядит светлой и праздничной.",
+        bg1: "#ffe0b5", bg2: "#fff0d8"
+      },
+      {
+        file: "Rostov-on-Don, Don River, Russia.jpg",
+        text: "Дон (летнее настроение)",
+        note: "Вода + небо = самый «солнечный» рецепт.",
+        about: "Чем ближе к воде, тем больше света и отражений. Такие кадры обычно выглядят очень «летними».",
+        where: "Виды на Дон в пределах Ростова-на-Дону.",
+        tips: "Поймай момент, когда вода спокойнее — отражения будут чище.",
+        bg1: "#dff2ff", bg2: "#f3fbff"
+      }
+    ].map(x => ({ ...x, src: commons(x.file) }));
+
+    let list = [...ALL];
+    let currentIndex = 0;
+    let autoplayId = null;
+    let autoBg = true;
+    let loadToken = 0;
+
+    const imgEl = document.getElementById('galleryImage');
+    const counterEl = document.getElementById('counter');
+    const dotsEl = document.getElementById('dots');
+    const thumbsEl = document.getElementById('thumbs');
+    const loaderEl = document.getElementById('loader');
+    const errEl = document.getElementById('err');
+    const ovTitle = document.getElementById('ovTitle');
+    const ovMeta = document.getElementById('ovMeta');
+
+    const dTitle = document.getElementById('dTitle');
+    const dAbout = document.getElementById('dAbout');
+    const dWhere = document.getElementById('dWhere');
+    const dTips = document.getElementById('dTips');
+
+    const searchEl = document.getElementById('search');
+    const fontSelect = document.getElementById('fontSelect');
+    const bgPicker = document.getElementById('bgPicker');
+    const autoBgBtn = document.getElementById('autoBgBtn');
+
+    const modal = document.getElementById('modal');
+    const modalImg = document.getElementById('modalImg');
+    const modalCap = document.getElementById('modalCap');
+
+    function showLoader(show){ loaderEl.classList.toggle('show', !!show); }
+    function showError(show){ errEl.classList.toggle('show', !!show); }
+
+    function setBg(bg1, bg2){
+      document.documentElement.style.setProperty('--bg1', bg1 || '#fff3d6');
+      document.documentElement.style.setProperty('--bg2', bg2 || '#ffe8b3');
+    }
+
+    function setCounter(){
+      counterEl.textContent = `${(list.length ? currentIndex + 1 : 0)} / ${list.length}`;
+    }
+
+    function setDots(){
+      dotsEl.innerHTML = '';
+      list.forEach((_, i) => {
+        const d = document.createElement('div');
+        d.className = 'dot' + (i === currentIndex ? ' active' : '');
+        d.title = `Перейти к ${i + 1}`;
+        d.onclick = () => goTo(i);
+        dotsEl.appendChild(d);
+      });
+    }
+
+    function setThumbs(){
+      thumbsEl.innerHTML = '';
+      list.forEach((it, i) => {
+        const t = document.createElement('div');
+        t.className = 'thumb' + (i === currentIndex ? ' active' : '');
+        t.title = it.text;
+        t.onclick = () => goTo(i);
+
+        const im = document.createElement('img');
+        im.referrerPolicy = 'no-referrer';
+        im.decoding = 'async';
+        im.src = it.src;
+
+        t.appendChild(im);
+        thumbsEl.appendChild(t);
+      });
+    }
+
+    function setDetails(item){
+      dTitle.textContent = item.text || '—';
+      dAbout.textContent = item.about || item.note || '—';
+      dWhere.textContent = item.where || '—';
+      dTips.textContent = item.tips || '—';
+    }
+
+    function preloadNeighbors(idx){
+      if (!list.length) return;
+      const next = (idx + 1) % list.length;
+      const prev = (idx - 1 + list.length) % list.length;
+      [next, prev].forEach((i) => {
+        const pre = new Image();
+        pre.referrerPolicy = 'no-referrer';
+        pre.src = list[i].src;
+      });
+    }
+
+    function updateAutoBgBtn(){
+      autoBgBtn.textContent = autoBg ? '☀️ Автофон' : '🎨 Ручной фон';
+      autoBgBtn.style.opacity = autoBg ? '1' : '0.85';
+    }
+
+    function applyAutoBg(item){
+      if (autoBg && item) setBg(item.bg1, item.bg2);
+    }
+
+    function goTo(index){
+      if (!list.length){
+        imgEl.removeAttribute('src');
+        ovTitle.textContent = 'Ничего не найдено';
+        ovMeta.textContent = 'Попробуй другой запрос';
+        setBg('#fff3d6', '#ffe8b3');
+        setCounter();
+        dotsEl.innerHTML = '';
+        thumbsEl.innerHTML = '';
+        setDetails({text:'—',about:'—',where:'—',tips:'—'});
+        return;
+      }
+
+      const item = list[index];
+      if (!item) return;
+      currentIndex = index;
+
+      ovTitle.textContent = item.text || '';
+      ovMeta.textContent = item.note || '';
+      setDetails(item);
+
+      applyAutoBg(item);
+
+      setCounter();
+      setDots();
+      setThumbs();
+
+      showError(false);
+      showLoader(true);
+      imgEl.classList.remove('ready');
+      imgEl.alt = item.text || 'Фото';
+
+      const token = ++loadToken;
+      const tmp = new Image();
+      tmp.referrerPolicy = 'no-referrer';
+
+      tmp.onload = () => {
+        if (token !== loadToken) return;
+        imgEl.src = item.src;
+        requestAnimationFrame(() => {
+          imgEl.classList.add('ready');
+          showLoader(false);
+        });
+        const active = thumbsEl.querySelector('.thumb.active');
+        if (active) active.scrollIntoView({inline:'center', block:'nearest', behavior:'smooth'});
+        preloadNeighbors(currentIndex);
+      };
+
+      tmp.onerror = () => {
+        if (token !== loadToken) return;
+        showLoader(false);
+        showError(true);
+        imgEl.removeAttribute('src');
+        imgEl.classList.add('ready');
+      };
+
+      tmp.src = item.src;
+    }
+
+    function next(){ if (list.length) goTo((currentIndex + 1) % list.length); }
+    function prev(){ if (list.length) goTo((currentIndex - 1 + list.length) % list.length); }
+
+    function openModal(){
+      if (!list.length) return;
+      const item = list[currentIndex];
+      modal.classList.add('show');
+      modal.setAttribute('aria-hidden','false');
+      modalImg.referrerPolicy = 'no-referrer';
+      modalImg.src = item.src;
+      modalCap.textContent = `${item.text || ''} — ${item.note || ''}`;
+    }
+    function closeModal(){
+      modal.classList.remove('show');
+      modal.setAttribute('aria-hidden','true');
+      modalImg.removeAttribute('src');
+    }
+
+    function toggleAutoplay(){
+      const btn = document.getElementById('autoplayBtn');
+      if (autoplayId){
+        clearInterval(autoplayId);
+        autoplayId = null;
+        btn.textContent = '▶ Авто';
+        return;
+      }
+      btn.textContent = '⏸ Стоп';
+      autoplayId = setInterval(next, 3200);
+    }
+
+    function applySearch(q){
+      const query = (q || '').trim().toLowerCase();
+      if (!query){
+        list = [...ALL];
+        currentIndex = 0;
+        goTo(0);
+        return;
+      }
+      list = ALL.filter(x => (x.text || '').toLowerCase().includes(query));
+      currentIndex = 0;
+      goTo(0);
+    }
+
+    document.getElementById('nextBtn').onclick = next;
+    document.getElementById('prevBtn').onclick = prev;
+    document.getElementById('randomBtn').onclick = () => {
+      if (list.length < 2) return;
+      goTo(Math.floor(Math.random() * list.length));
+    };
+    document.getElementById('autoplayBtn').onclick = toggleAutoplay;
+
+    imgEl.addEventListener('click', openModal);
+    modal.addEventListener('click', closeModal);
+    modalImg.addEventListener('click', closeModal);
+
+    fontSelect.addEventListener('change', () => {
+      document.documentElement.style.setProperty('--font', fontSelect.value);
+    });
+
+    bgPicker.addEventListener('input', () => {
+      autoBg = false;
+      updateAutoBgBtn();
+      setBg(bgPicker.value, bgPicker.value);
+    });
+
+    autoBgBtn.addEventListener('click', () => {
+      autoBg = !autoBg;
+      updateAutoBgBtn();
+      if (autoBg) applyAutoBg(list[currentIndex]);
+    });
+
+    searchEl.addEventListener('input', (e) => applySearch(e.target.value));
+
+    updateAutoBgBtn();
+    goTo(0);
+  </script>
+</body>
+</html>
